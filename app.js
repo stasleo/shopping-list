@@ -29,7 +29,7 @@ const cache = JSON.parse(localStorage.getItem('cache') || '{}');
 if (cache.cats) cats = cache.cats;
 if (cache.prods) prods = cache.prods;
 
-const DEFAULT_CATS = ['Овощи и фрукты', 'Хлеб', 'Молочка', 'Мясное', 'Бакалея', 'Заморозка', 'Напитки', 'Бытовое'];
+const DEFAULT_CATS = ['Овощи', 'Фрукты', 'Бакалея', 'Заморозка', 'Рыба', 'Мясо / кулинария', 'Другое', 'Приправы', 'Молочка', 'Хозтовары и косметика', 'Полезности', 'Напитки'];
 const coll = new Intl.Collator('ru', { sensitivity: 'base' });
 const norm = s => s.trim().toLowerCase().replace(/ё/g, 'е');
 const write = upd => db && update(ref(db), upd).catch(e => alert('Ошибка записи: ' + e.message));
