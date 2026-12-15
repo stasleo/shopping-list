@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2e7d32">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Покупки">
+<title>Покупки</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Покупки</h1>
+  <span id="conn" class="dot" title="Связь с сервером"></span>
+  <button id="btnCats" class="icon" title="Категории">☰</button>
+  <button id="btnSettings" class="icon" title="Настройки">⚙</button>
+</header>
+
+<main id="screenList">
+  <form id="addForm" autocomplete="off">
+    <input id="addInput" placeholder="Добавить товар…" enterkeyhint="done">
+    <button type="button" id="micBtn" title="Надиктовать">🎤</button>
+    <button type="submit">+</button>
+  </form>
+  <ul id="suggest" class="suggest"></ul>
+  <div id="list"></div>
+  <section id="cart" class="cart">
+    <div class="cart-head">
+      <button id="cartToggle" class="link">▸ В корзине (<span id="cartCount">0</span>)</button>
+      <button id="cartClear" class="link danger">Очистить</button>
+    </div>
+    <ul id="cartList" hidden></ul>
+  </section>
+  <p id="empty" class="hint" hidden>Список пуст. Добавь что-нибудь сверху.</p>
+</main>
+
+<main id="screenCats" hidden>
+  <h2>Категории <small>(порядок как в магазине)</small></h2>
+  <ul id="catList" class="catlist"></ul>
+  <form id="catForm" autocomplete="off">
+    <input id="catInput" placeholder="Новая категория…">
+    <button type="submit">+</button>
+  </form>
+  <button class="back">← К списку</button>
+</main>
+
+<main id="screenSettings" hidden>
+  <h2>Настройки</h2>
+  <label>Адрес базы Firebase
+    <input id="dbInput" placeholder="https://xxx-default-rtdb.europe-west1.firebasedatabase.app">
+  </label>
+  <button id="dbSave">Подключиться</button>
+  <label>Ключ Gemini API (для голосового ввода, общий для всех)
+    <input id="gemInput" placeholder="AIza…" autocomplete="off">
+  </label>
+  <button id="gemSave">Сохранить ключ</button>
+  <div id="shareBox" hidden>
+    <p class="hint">Ссылка для второго телефона (сразу с подключённой базой):</p>
+    <input id="shareLink" readonly>
+    <button id="shareCopy">Скопировать</button>
+  </div>
+  <button class="back">← К списку</button>
+</main>
+
+<div id="sheet" class="sheet" hidden>
+  <form id="editForm" class="sheet-body" autocomplete="off">
+    <label>Название <input id="edName" required></label>
+    <label>Заметка <input id="edNote" placeholder="например: 2л, только Międzybórz"></label>
+    <div class="chips-label">Категории</div>
+    <div id="edCats" class="chips"></div>
+    <div class="row">
+      <button type="submit" class="primary">Сохранить</button>
+      <button type="button" id="edCancel">Отмена</button>
+    </div>
+    <div class="row">
+      <button type="button" id="edHide" class="link">Убрать из списка</button>
+      <button type="button" id="edDelete" class="link danger">Удалить из каталога</button>
+    </div>
+  </form>
+</div>
+
+<div id="voice" class="sheet" hidden>
+  <div class="sheet-body">
+    <div id="vRec">
+      <p class="big">🎙 <span id="vTimer">0:00</span></p>
+      <p class="hint">Говори, что нужно купить. Можно с уточнениями: «молоко два литра, сыр только Międzybórz».</p>
+      <div class="row"><button id="vStop" class="primary">Готово</button><button id="vCancel">Отмена</button></div>
+    </div>
+    <div id="vWait" hidden><p class="big">⏳ Разбираю…</p></div>
+    <div id="vRes" hidden>
+      <p class="hint">Сними галочки с лишнего:</p>
+      <ul id="vList" class="vlist"></ul>
+      <div class="row"><button id="vAdd" class="primary">Добавить</button><button id="vClose">Отмена</button></div>
+    </div>
+    <p id="vErr" class="err" hidden></p>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
