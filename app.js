@@ -396,6 +396,7 @@ let rec = null, chunks = [], tick = null, results = [];
 const vShow = part => ['vRec', 'vWait', 'vRes'].forEach(x => $(x).hidden = x !== part);
 const vErr = msg => { $('vErr').hidden = !msg; $('vErr').textContent = msg || ''; };
 function vClose() {
+  aborter?.abort();
   if (rec && rec.state !== 'inactive') { rec.onstop = null; rec.stop(); }
   rec?.stream.getTracks().forEach(t => t.stop());
   clearInterval(tick);
@@ -422,10 +423,15 @@ $('micBtn').onclick = async () => {
   } catch (e) { vErr('Нет доступа к микрофону: ' + e.message); }
 };
 $('vStop').onclick = () => { clearInterval(tick); vShow('vWait'); rec.stop(); };
-$('vCancel').onclick = $('vClose').onclick = vClose;
+$('vCancel').onclick = $('vClose').onclick = $('vWaitCancel').onclick = vClose;
 
+let aborter = null;
 async function parseAudio(blob) {
+  const t0 = Date.now();
+  tick = setInterval(() => $('vWaitSec').textContent = Math.floor((Date.now() - t0) / 1000) + ' с', 500);
+  aborter = new AbortController();
   try {
+    if (!blob.size) throw new Error('запись пустая — микрофон ничего не записал.');
     const b64 = await new Promise((ok, fail) => {
       const r = new FileReader();
       r.onload = () => ok(r.result.split(',')[1]);
@@ -433,25 +439,35 @@ async function parseAudio(blob) {
       r.readAsDataURL(blob);
     });
     const mime = (blob.type || 'audio/webm').split(';')[0];
-    results = await askGemini([{ inline_data: { mime_type: mime, data: b64 } }]);
+    results = await askGemini([{ inline_data: { mime_type: mime, data: b64 } }], aborter.signal);
+    if ($('voice').hidden) return;
     showResults();
-  } catch (e) { vShow('vRes'); $('vList').innerHTML = ''; vErr('Не получилось: ' + e.message); }
+  } catch (e) {
+    if ($('voice').hidden) return;  // пользователь нажал «Отмена»
+    vShow('vRes'); $('vList').innerHTML = ''; vErr('Не получилось: ' + e.message);
+  } finally { clearInterval(tick); }
 }
 
-async function askGemini(parts) {
+// Быстрая модель первой; если она перегружена/недоступна/зависла — следующая.
+const MODELS = ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-flash-latest'];
+const MODEL_TIMEOUT = 45000;
+
+async function askGemini(parts, signal) {
   const catNames = sortedCats().map(([, c]) => c.name);
   const known = Object.values(prods).map(p => p.name);
   const prompt = `Это голосовая запись: человек перечисляет, что купить в магазине (русский, возможны польские названия и марки).
 Верни список товаров. Для каждого:
 - name: короткое название товара в именительном падеже, с большой буквы. Если товар уже есть в каталоге — используй ТОЧНО название из каталога.
-- note: уточнение (количество, объём, марка, «только …»), иначе пустая строка.
+- note: уточнение (количество, объём, марка, «только …») — несколько слов, как сказано, без пояснений; иначе пустая строка.
 - categories: подходящие категории ТОЛЬКО из списка категорий (можно несколько или ни одной).
 Не добавляй ничего, чего не было сказано. Если человек передумал («нет, не надо молока») — не включай.
 Категории: ${JSON.stringify(catNames)}
 Каталог: ${JSON.stringify(known)}`;
-  const body = {
+  const body = JSON.stringify({
     contents: [{ parts: [{ text: prompt }, ...parts] }],
     generationConfig: {
+      maxOutputTokens: 4096,  // модель иногда зацикливается — не ждём бесконечно
+      thinkingConfig: { thinkingLevel: 'low' },  // без этого «думает» минутами
       responseMimeType: 'application/json',
       responseSchema: {
         type: 'ARRAY',
@@ -462,18 +478,33 @@ async function askGemini(parts) {
         },
       },
     },
-  };
+  });
   let lastErr;
-  for (const model of ['gemini-flash-latest', 'gemini-2.5-flash']) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': settings.geminiKey },
-      body: JSON.stringify(body),
-    });
-    const j = await r.json();
-    if (r.ok) return JSON.parse(j.candidates[0].content.parts[0].text);
-    lastErr = new Error(j.error?.message || r.status);
-    if (r.status !== 404) break;
+  for (const model of MODELS) {
+    if (signal.aborted) break;
+    const timer = AbortSignal.timeout(MODEL_TIMEOUT);
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': settings.geminiKey },
+        body,
+        signal: AbortSignal.any([signal, timer]),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) {
+        const text = j.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('');
+        try { return JSON.parse(text); } catch { lastErr = new Error('Gemini вернул непонятный ответ.'); continue; }
+      }
+      const msg = j.error?.message || 'HTTP ' + r.status;
+      if (r.status === 400 || r.status === 403) throw new Error(/key/i.test(msg) ? 'ключ Gemini не подходит — проверь его в настройках.' : msg);
+      lastErr = new Error(r.status === 429 ? 'исчерпан бесплатный лимит Gemini, попробуй позже.'
+        : r.status === 503 ? 'Gemini сейчас перегружен, попробуй через минуту.' : msg);
+    } catch (e) {
+      if (signal.aborted) throw e;
+      if (timer.aborted) { lastErr = new Error('Gemini не ответил вовремя, попробуй ещё раз.'); continue; }
+      if (e instanceof TypeError) { lastErr = new Error('нет связи с Gemini (проверь интернет).'); continue; }
+      throw e;
+    }
   }
   throw lastErr;
 }
