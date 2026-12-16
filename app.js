@@ -93,13 +93,16 @@ function firstStyle(p) {
   const i = list.findIndex(([cid]) => p.cats && p.cats[cid]);
   return i < 0 ? OTHER : catStyle(list[i][1], i);
 }
-function groupHeader(g) {
-  const h = document.createElement('h3');
-  h.style.setProperty('--c', g.color);
-  h.innerHTML = '<span class="cico"></span><span class="cname"></span>';
-  h.querySelector('.cico').textContent = g.icon;
-  h.querySelector('.cname').textContent = g.name;
-  return h;
+// Карточка категории: заголовок + список; возвращает [section, ul]
+function groupCard(g) {
+  const sec = document.createElement('section');
+  sec.className = 'group';
+  sec.style.setProperty('--c', g.color);
+  sec.innerHTML = '<h3><span class="cico"></span><span class="cname"></span><span class="cnt"></span></h3><ul class="items"></ul>';
+  sec.querySelector('.cico').textContent = g.icon;
+  sec.querySelector('.cname').textContent = g.name;
+  sec.querySelector('.cnt').textContent = g.items.length;
+  return [sec, sec.querySelector('ul')];
 }
 
 function render() {
@@ -107,11 +110,9 @@ function render() {
   list.innerHTML = '';
   const todo = Object.entries(prods).filter(([, p]) => p.active && !p.checked);
   for (const g of groupByCat(todo)) {
-    list.append(groupHeader(g));
-    const ul = document.createElement('ul');
-    ul.className = 'items';
+    const [sec, ul] = groupCard(g);
     g.items.sort(byName).forEach(([id, p]) => ul.append(itemRow(id, p, false, g)));
-    list.append(ul);
+    list.append(sec);
   }
   const done = Object.entries(prods).filter(([, p]) => p.active && p.checked).sort(byName);
   $('cartCount').textContent = done.length;
@@ -161,9 +162,7 @@ function renderProducts() {
   box.innerHTML = '';
   const all = Object.entries(prods).filter(([, p]) => !q || norm(p.name).includes(q));
   for (const g of groupByCat(all)) {
-    box.append(groupHeader(g));
-    const ul = document.createElement('ul');
-    ul.className = 'items';
+    const [sec, ul] = groupCard(g);
     g.items.sort(byName).forEach(([id, p]) => {
       const li = rowBase(id, p, g);
       const sel = p.active && !p.checked;
@@ -180,7 +179,7 @@ function renderProducts() {
       };
       ul.append(li);
     });
-    box.append(ul);
+    box.append(sec);
   }
   if (!all.length) box.innerHTML = '<p class="hint">Ничего не найдено. Нажми +, чтобы создать продукт.</p>';
   window.scrollTo(0, y);
@@ -349,6 +348,7 @@ $('catForm').onsubmit = e => {
 };
 
 // ---------- Вкладки ----------
+addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 8), { passive: true });
 const TITLES = { tabList: 'Список покупок', tabProducts: 'Продукты', tabSettings: 'Настройки' };
 function show(tab) {
   for (const t of Object.keys(TITLES)) $(t).hidden = t !== tab;
