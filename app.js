@@ -1,5 +1,5 @@
 import { initializeApp, getDatabase, ref, onValue, update, push, connectDatabaseEmulator } from './vendor/firebase.js';
-import { catStyle, prodIcon } from './icons.js';
+import { catStyle, prodIcon, iconHtml } from './icons.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -80,7 +80,7 @@ function archiveUpd(upd, id) {
 // ---------- Отрисовка ----------
 const sortedCats = () => Object.entries(cats).sort((a, b) => (a[1].order || 0) - (b[1].order || 0));
 const byName = (a, b) => coll.compare(a[1].name, b[1].name);
-const OTHER = { name: 'Прочее', color: '#9e9e9e', icon: '📝' };
+const OTHER = { name: 'Прочее', color: '#9e9e9e', icon: 'memo' };
 
 // Группы [{cid, name, color, icon, items}] в порядке категорий; товар с несколькими категориями попадает в каждую
 function groupByCat(entries) {
@@ -99,7 +99,7 @@ function groupCard(g) {
   sec.className = 'group';
   sec.style.setProperty('--c', g.color);
   sec.innerHTML = '<h3><span class="cico"></span><span class="cname"></span><span class="cnt"></span></h3><ul class="items"></ul>';
-  sec.querySelector('.cico').textContent = g.icon;
+  sec.querySelector('.cico').innerHTML = iconHtml(g.icon);
   sec.querySelector('.cname').textContent = g.name;
   sec.querySelector('.cnt').textContent = g.items.length;
   return [sec, sec.querySelector('ul')];
@@ -131,7 +131,7 @@ function rowBase(id, p, style) {
   li.className = 'item';
   li.style.setProperty('--c', style.color);
   li.innerHTML = `<span class="pico"></span><span class="txt"><span class="name"></span><span class="note"></span></span><span class="mark"></span><button class="edit" title="Изменить">✎</button>`;
-  li.querySelector('.pico').textContent = prodIcon(p) || style.icon;
+  li.querySelector('.pico').innerHTML = iconHtml(prodIcon(p) || style.icon);
   li.querySelector('.name').textContent = p.name;
   li.querySelector('.note').textContent = p.note || '';
   li.querySelector('.edit').onclick = e => { e.stopPropagation(); openEdit(id); };
@@ -216,7 +216,8 @@ function renderSuggest() {
   for (const [id, p] of matches) {
     const li = document.createElement('li');
     const inList = p.active && !p.checked;
-    li.textContent = (prodIcon(p) || firstStyle(p).icon) + ' ' + p.name + (inList ? ' — уже в списке' : '');
+    li.innerHTML = '<span class="pico sm">' + iconHtml(prodIcon(p) || firstStyle(p).icon) + '</span><span></span>';
+    li.lastChild.textContent = p.name + (inList ? ' — уже в списке' : '');
     if (inList) li.className = 'muted';
     li.onclick = () => { activate(id); input.value = ''; ul.innerHTML = ''; input.focus(); };
     ul.append(li);
@@ -243,7 +244,8 @@ function openEdit(id, name = '', addToList = true) {
   $('edName').value = p.name;
   $('edNote').value = p.note || '';
   $('edIcon').value = p.icon || '';
-  $('edIcon').placeholder = prodIcon({ name: p.name }) || '🛒';
+  $('edIcon').value = /^[a-z-]+$/.test(p.icon || '') ? '' : (p.icon || '');
+  showEdPrev();
   editCats = { ...(p.cats || {}) };
   renderChips();
   $('edHide').hidden = !id || !p.active;
@@ -251,7 +253,11 @@ function openEdit(id, name = '', addToList = true) {
   $('sheet').hidden = false;
   (id ? $('edNote') : $('edName')).focus();
 }
-$('edName').addEventListener('input', () => $('edIcon').placeholder = prodIcon({ name: $('edName').value }) || '🛒');
+function showEdPrev() {
+  $('edPrev').innerHTML = iconHtml($('edIcon').value.trim() || prodIcon({ name: $('edName').value }) || 'shopping-cart');
+}
+$('edName').addEventListener('input', showEdPrev);
+$('edIcon').addEventListener('input', showEdPrev);
 function renderChips() {
   const box = $('edCats');
   box.innerHTML = '';
@@ -261,7 +267,8 @@ function renderChips() {
     b.type = 'button';
     b.className = 'chip' + (editCats[cid] ? ' on' : '');
     b.style.setProperty('--c', st.color);
-    b.textContent = st.icon + ' ' + c.name;
+    b.innerHTML = '<span class="pico sm">' + iconHtml(st.icon) + '</span><span></span>';
+    b.lastChild.textContent = c.name;
     b.onclick = () => { if (editCats[cid]) delete editCats[cid]; else editCats[cid] = true; renderChips(); };
     box.append(b);
   });
@@ -311,13 +318,16 @@ function renderCats() {
     const st = catStyle(c, i);
     const li = document.createElement('li');
     li.style.setProperty('--c', st.color);
-    li.innerHTML = `<input type="color" class="ccol" title="Цвет"><input class="cicon" maxlength="8" title="Иконка"><input class="cname"><button class="up">↑</button><button class="down">↓</button><button class="del">✕</button>`;
-    const col = li.querySelector('.ccol'), ico = li.querySelector('.cicon'), inp = li.querySelector('.cname');
+    li.innerHTML = `<input type="color" class="ccol" title="Цвет"><button class="pico cprev" title="Сменить иконку (эмодзи)"></button><input class="cname"><button class="up">↑</button><button class="down">↓</button><button class="del">✕</button>`;
+    const col = li.querySelector('.ccol'), inp = li.querySelector('.cname');
     col.value = st.color;
-    ico.value = st.icon;
+    li.querySelector('.cprev').innerHTML = iconHtml(st.icon);
     inp.value = c.name;
     col.onchange = () => write({ [`categories/${cid}/color`]: col.value });
-    ico.onchange = () => write({ [`categories/${cid}/icon`]: ico.value.trim() || null });
+    li.querySelector('.cprev').onclick = () => {
+      const v = prompt('Эмодзи для категории «' + c.name + '» (пусто — вернуть стандартную иконку):', c.icon && !/^[a-z-]+$/.test(c.icon) ? c.icon : '');
+      if (v !== null) write({ [`categories/${cid}/icon`]: v.trim() || null });
+    };
     inp.onchange = () => inp.value.trim() && write({ [`categories/${cid}/name`]: inp.value.trim() });
     const swap = j => {
       if (j < 0 || j >= list.length) return;

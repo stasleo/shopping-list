@@ -32,5 +32,5 @@
 - 🎤 — надиктуй список, проверь галочки, «Добавить».
 
 ## Устройство
-Статические файлы без сборки. `app.js` — вся логика, `icons.js` — цвета категорий и эмодзи продуктов по ключевым словам, `vendor/firebase.js` — Firebase SDK v13 (собран esbuild), `sw.js` — офлайн-кэш.
+Статические файлы без сборки. `app.js` — вся логика, `icons.js` — цвета категорий и подбор иконок по названию, `icons-data.js` — сами иконки (Microsoft Fluent Emoji Flat, MIT, плюс свои в том же стиле; генерируется скриптом), `vendor/firebase.js` — Firebase SDK v13 (собран esbuild), `sw.js` — офлайн-кэш.
 Данные: `categories/{id}: {name, order}`, `products/{id}: {name, cats, active, checked, note, checkedAt}`, `settings/geminiKey`.
