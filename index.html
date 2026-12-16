@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2e7d32">
+<meta name="theme-color" content="#eef0fb">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Покупки">
@@ -11,6 +11,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -22,8 +25,8 @@
 <main id="tabList">
   <form id="addForm" autocomplete="off">
     <input id="addInput" placeholder="Добавить товар…" enterkeyhint="done">
-    <button type="button" id="micBtn" title="Надиктовать">🎤</button>
-    <button type="submit">+</button>
+    <button type="button" id="micBtn" class="round" title="Надиктовать" aria-label="Надиктовать"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button type="submit" class="round primary" aria-label="Добавить"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
   </form>
   <ul id="suggest" class="suggest"></ul>
   <div id="list"></div>
@@ -40,26 +43,31 @@
 <main id="tabProducts" hidden>
   <form id="prodForm" autocomplete="off">
     <input id="prodSearch" type="search" placeholder="Поиск продукта…">
-    <button type="submit" title="Новый продукт">+</button>
+    <button type="submit" class="round primary" title="Новый продукт" aria-label="Новый продукт"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
   </form>
   <p class="hint small">Тап — добавить в список или убрать из него. ✎ — изменить или удалить.</p>
   <div id="prodList"></div>
 </main>
 
 <main id="tabSettings" hidden>
-  <h2>Категории <small>(порядок как в магазине)</small></h2>
+  <section class="card">
+  <h2>Категории <small>порядок как в магазине</small></h2>
   <ul id="catList" class="catlist"></ul>
   <form id="catForm" autocomplete="off">
     <input id="catInput" placeholder="Новая категория…">
-    <button type="submit">+</button>
+    <button type="submit" class="round primary" aria-label="Добавить категорию"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
   </form>
+  </section>
 
+  <section class="card">
   <h2>Голосовой ввод</h2>
   <label>Ключ Gemini API (общий для всех)
     <input id="gemInput" placeholder="AIza…" autocomplete="off">
   </label>
   <button id="gemSave">Сохранить ключ</button>
+  </section>
 
+  <section class="card">
   <h2>База данных</h2>
   <div id="shareBox" hidden>
     <p class="hint">Ссылка для второго телефона:</p>
@@ -70,16 +78,18 @@
     <input id="dbInput" placeholder="https://xxx-default-rtdb.europe-west1.firebasedatabase.app">
   </label>
   <button id="dbSave">Подключиться</button>
+  </section>
 </main>
 
 <nav class="tabbar">
-  <button data-tab="tabList" class="on"><span>🛒</span>Список<b id="badge"></b></button>
-  <button data-tab="tabProducts"><span>📦</span>Продукты</button>
-  <button data-tab="tabSettings"><span>⚙️</span>Настройки</button>
+  <button data-tab="tabList" class="on"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L20.5 8H6"/><circle cx="10" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg>Список<b id="badge"></b></button>
+  <button data-tab="tabProducts"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>Продукты</button>
+  <button data-tab="tabSettings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>Настройки</button>
 </nav>
 
 <div id="sheet" class="sheet" hidden>
   <form id="editForm" class="sheet-body" autocomplete="off">
+    <div class="grab"></div>
     <div class="row-icon">
       <label class="ico">Иконка <input id="edIcon" maxlength="8"></label>
       <label class="grow">Название <input id="edName" required></label>
@@ -100,6 +110,7 @@
 
 <div id="voice" class="sheet" hidden>
   <div class="sheet-body">
+    <div class="grab"></div>
     <div id="vRec">
       <p class="big">🎙 <span id="vTimer">0:00</span></p>
       <p class="hint">Говори, что нужно купить. Можно с уточнениями: «молоко два литра, сыр только Międzybórz».</p>
