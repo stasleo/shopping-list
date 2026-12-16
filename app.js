@@ -1,4 +1,5 @@
 import { initializeApp, getDatabase, ref, onValue, update, push, connectDatabaseEmulator } from './vendor/firebase.js';
+import { catStyle, prodIcon } from './icons.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -79,21 +80,37 @@ function archiveUpd(upd, id) {
 // ---------- Отрисовка ----------
 const sortedCats = () => Object.entries(cats).sort((a, b) => (a[1].order || 0) - (b[1].order || 0));
 const byName = (a, b) => coll.compare(a[1].name, b[1].name);
+const OTHER = { name: 'Прочее', color: '#9e9e9e', icon: '📝' };
+
+// Группы [{cid, name, color, icon, items}] в порядке категорий; товар с несколькими категориями попадает в каждую
+function groupByCat(entries) {
+  const groups = sortedCats().map(([cid, c], i) => ({ cid, name: c.name, ...catStyle(c, i), items: entries.filter(([, p]) => p.cats && p.cats[cid]) }));
+  groups.push({ cid: '', ...OTHER, items: entries.filter(([, p]) => !p.cats || !Object.keys(p.cats).some(c => cats[c])) });
+  return groups.filter(g => g.items.length);
+}
+function firstStyle(p) {
+  const list = sortedCats();
+  const i = list.findIndex(([cid]) => p.cats && p.cats[cid]);
+  return i < 0 ? OTHER : catStyle(list[i][1], i);
+}
+function groupHeader(g) {
+  const h = document.createElement('h3');
+  h.style.setProperty('--c', g.color);
+  h.innerHTML = '<span class="cico"></span><span class="cname"></span>';
+  h.querySelector('.cico').textContent = g.icon;
+  h.querySelector('.cname').textContent = g.name;
+  return h;
+}
 
 function render() {
   const list = $('list');
   list.innerHTML = '';
   const todo = Object.entries(prods).filter(([, p]) => p.active && !p.checked);
-  const groups = sortedCats().map(([cid, c]) => [c.name, todo.filter(([, p]) => p.cats && p.cats[cid])]);
-  groups.push(['Прочее', todo.filter(([, p]) => !p.cats || !Object.keys(p.cats).some(c => cats[c]))]);
-  for (const [name, items] of groups) {
-    if (!items.length) continue;
-    const h = document.createElement('h3');
-    h.textContent = name;
-    list.append(h);
+  for (const g of groupByCat(todo)) {
+    list.append(groupHeader(g));
     const ul = document.createElement('ul');
     ul.className = 'items';
-    items.sort(byName).forEach(([id, p]) => ul.append(itemRow(id, p, false)));
+    g.items.sort(byName).forEach(([id, p]) => ul.append(itemRow(id, p, false, g)));
     list.append(ul);
   }
   const done = Object.entries(prods).filter(([, p]) => p.active && p.checked).sort(byName);
@@ -101,15 +118,19 @@ function render() {
   $('cart').hidden = !done.length;
   const cl = $('cartList');
   cl.innerHTML = '';
-  done.forEach(([id, p]) => cl.append(itemRow(id, p, true)));
+  done.forEach(([id, p]) => cl.append(itemRow(id, p, true, firstStyle(p))));
   $('empty').hidden = !!(todo.length || done.length);
-  if (!$('screenCats').hidden) renderCats();
+  $('badge').textContent = todo.length || '';
+  if (!$('tabProducts').hidden) renderProducts();
+  if (!$('tabSettings').hidden && !$('catList').contains(document.activeElement)) renderCats();
 }
 
-function itemRow(id, p, checked) {
+function rowBase(id, p, style) {
   const li = document.createElement('li');
-  li.className = 'item' + (checked ? ' done' : '');
-  li.innerHTML = `<span class="box"></span><span class="txt"><span class="name"></span><span class="note"></span></span><button class="edit" title="Изменить">✎</button>`;
+  li.className = 'item';
+  li.style.setProperty('--c', style.color);
+  li.innerHTML = `<span class="pico"></span><span class="txt"><span class="name"></span><span class="note"></span></span><span class="mark"></span><button class="edit" title="Изменить">✎</button>`;
+  li.querySelector('.pico').textContent = prodIcon(p) || style.icon;
   li.querySelector('.name').textContent = p.name;
   li.querySelector('.note').textContent = p.note || '';
   li.querySelector('.edit').onclick = e => { e.stopPropagation(); openEdit(id); };
@@ -117,12 +138,61 @@ function itemRow(id, p, checked) {
   li.addEventListener('pointerdown', () => { long = false; timer = setTimeout(() => { long = true; openEdit(id); }, 550); });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => li.addEventListener(ev, () => clearTimeout(timer)));
   li.addEventListener('contextmenu', e => e.preventDefault());
+  li.isLong = () => long;
+  return li;
+}
+
+function itemRow(id, p, checked, style) {
+  const li = rowBase(id, p, style);
+  if (checked) li.classList.add('done');
+  li.querySelector('.mark').className = 'box';
   li.onclick = () => {
-    if (long) return;
+    if (li.isLong()) return;
     write({ [`products/${id}/checked`]: !checked, [`products/${id}/checkedAt`]: Date.now() });
   };
   return li;
 }
+
+// ---------- Вкладка «Продукты» ----------
+function renderProducts() {
+  const q = norm($('prodSearch').value);
+  const box = $('prodList');
+  const y = window.scrollY;
+  box.innerHTML = '';
+  const all = Object.entries(prods).filter(([, p]) => !q || norm(p.name).includes(q));
+  for (const g of groupByCat(all)) {
+    box.append(groupHeader(g));
+    const ul = document.createElement('ul');
+    ul.className = 'items';
+    g.items.sort(byName).forEach(([id, p]) => {
+      const li = rowBase(id, p, g);
+      const sel = p.active && !p.checked;
+      const inCart = p.active && p.checked;
+      li.classList.add('prod');
+      if (sel) li.classList.add('sel');
+      const m = li.querySelector('.mark');
+      m.className = 'mark' + (sel ? ' on' : '');
+      m.textContent = sel ? '✓' : inCart ? '🛒' : '';
+      li.onclick = () => {
+        if (li.isLong()) return;
+        if (sel) { const u = {}; archiveUpd(u, id); write(u); }
+        else activate(id);
+      };
+      ul.append(li);
+    });
+    box.append(ul);
+  }
+  if (!all.length) box.innerHTML = '<p class="hint">Ничего не найдено. Нажми +, чтобы создать продукт.</p>';
+  window.scrollTo(0, y);
+}
+$('prodSearch').addEventListener('input', renderProducts);
+$('prodForm').onsubmit = e => {
+  e.preventDefault();
+  const name = $('prodSearch').value.trim();
+  const found = name && findByName(name);
+  if (found) return openEdit(found[0]);
+  openEdit(null, name, false);
+};
 
 // ---------- Добавление ----------
 const input = $('addInput');
@@ -147,7 +217,7 @@ function renderSuggest() {
   for (const [id, p] of matches) {
     const li = document.createElement('li');
     const inList = p.active && !p.checked;
-    li.textContent = p.name + (inList ? ' — уже в списке' : '');
+    li.textContent = (prodIcon(p) || firstStyle(p).icon) + ' ' + p.name + (inList ? ' — уже в списке' : '');
     if (inList) li.className = 'muted';
     li.onclick = () => { activate(id); input.value = ''; ul.innerHTML = ''; input.focus(); };
     ul.append(li);
@@ -165,30 +235,37 @@ $('addForm').onsubmit = e => {
 };
 
 // ---------- Редактирование товара ----------
-let editId = null, editCats = {};
-function openEdit(id, name = '') {
+let editId = null, editCats = {}, editActivate = true;
+function openEdit(id, name = '', addToList = true) {
   if (!db) return;
   editId = id;
+  editActivate = addToList;
   const p = id ? prods[id] : { name, cats: {}, note: '' };
   $('edName').value = p.name;
   $('edNote').value = p.note || '';
+  $('edIcon').value = p.icon || '';
+  $('edIcon').placeholder = prodIcon({ name: p.name }) || '🛒';
   editCats = { ...(p.cats || {}) };
   renderChips();
-  $('edHide').hidden = $('edDelete').hidden = !id;
+  $('edHide').hidden = !id || !p.active;
+  $('edDelete').hidden = !id;
   $('sheet').hidden = false;
-  (id ? $('edNote') : $('edNote')).focus();
+  (id ? $('edNote') : $('edName')).focus();
 }
+$('edName').addEventListener('input', () => $('edIcon').placeholder = prodIcon({ name: $('edName').value }) || '🛒');
 function renderChips() {
   const box = $('edCats');
   box.innerHTML = '';
-  for (const [cid, c] of sortedCats()) {
+  sortedCats().forEach(([cid, c], i) => {
+    const st = catStyle(c, i);
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'chip' + (editCats[cid] ? ' on' : '');
-    b.textContent = c.name;
+    b.style.setProperty('--c', st.color);
+    b.textContent = st.icon + ' ' + c.name;
     b.onclick = () => { if (editCats[cid]) delete editCats[cid]; else editCats[cid] = true; renderChips(); };
     box.append(b);
-  }
+  });
 }
 const closeSheet = () => { $('sheet').hidden = true; };
 $('edCancel').onclick = closeSheet;
@@ -198,18 +275,19 @@ $('editForm').onsubmit = e => {
   const name = $('edName').value.trim();
   if (!name) return;
   const id = editId || newId();
-  const base = editId ? {} : { [`products/${id}/active`]: true, [`products/${id}/checked`]: false };
+  const base = editId ? {} : { [`products/${id}/active`]: editActivate, [`products/${id}/checked`]: false };
   write({
     ...base,
     [`products/${id}/name`]: name,
     [`products/${id}/note`]: $('edNote').value.trim(),
+    [`products/${id}/icon`]: $('edIcon').value.trim() || null,
     [`products/${id}/cats`]: Object.keys(editCats).length ? editCats : null,
   });
   closeSheet();
 };
 $('edHide').onclick = () => { const u = {}; archiveUpd(u, editId); write(u); closeSheet(); };
 $('edDelete').onclick = () => {
-  if (confirm('Удалить «' + prods[editId].name + '» из каталога насовсем?')) write({ [`products/${editId}`]: null });
+  if (confirm('Удалить «' + prods[editId].name + '» насовсем?')) write({ [`products/${editId}`]: null });
   closeSheet();
 };
 
@@ -225,20 +303,25 @@ $('cartClear').onclick = () => {
   write(upd);
 };
 
-// ---------- Категории ----------
+// ---------- Категории (в настройках) ----------
 function renderCats() {
   const ul = $('catList');
   ul.innerHTML = '';
   const list = sortedCats();
   list.forEach(([cid, c], i) => {
+    const st = catStyle(c, i);
     const li = document.createElement('li');
-    li.innerHTML = `<input class="cname"><button class="up">↑</button><button class="down">↓</button><button class="del">✕</button>`;
-    const inp = li.querySelector('.cname');
+    li.style.setProperty('--c', st.color);
+    li.innerHTML = `<input type="color" class="ccol" title="Цвет"><input class="cicon" maxlength="8" title="Иконка"><input class="cname"><button class="up">↑</button><button class="down">↓</button><button class="del">✕</button>`;
+    const col = li.querySelector('.ccol'), ico = li.querySelector('.cicon'), inp = li.querySelector('.cname');
+    col.value = st.color;
+    ico.value = st.icon;
     inp.value = c.name;
+    col.onchange = () => write({ [`categories/${cid}/color`]: col.value });
+    ico.onchange = () => write({ [`categories/${cid}/icon`]: ico.value.trim() || null });
     inp.onchange = () => inp.value.trim() && write({ [`categories/${cid}/name`]: inp.value.trim() });
     const swap = j => {
       if (j < 0 || j >= list.length) return;
-      // нормализуем порядок 1..n и меняем местами
       const upd = {};
       const ids = list.map(x => x[0]);
       [ids[i], ids[j]] = [ids[j], ids[i]];
@@ -248,7 +331,7 @@ function renderCats() {
     li.querySelector('.up').onclick = () => swap(i - 1);
     li.querySelector('.down').onclick = () => swap(i + 1);
     li.querySelector('.del').onclick = () => {
-      if (!confirm('Удалить категорию «' + c.name + '»? Товары останутся.')) return;
+      if (!confirm('Удалить категорию «' + c.name + '»? Продукты останутся.')) return;
       const upd = { [`categories/${cid}`]: null };
       for (const [pid, p] of Object.entries(prods)) if (p.cats && p.cats[cid]) upd[`products/${pid}/cats/${cid}`] = null;
       write(upd);
@@ -265,14 +348,17 @@ $('catForm').onsubmit = e => {
   $('catInput').value = '';
 };
 
-// ---------- Экраны ----------
-function show(screen) {
-  for (const s of ['screenList', 'screenCats', 'screenSettings']) $(s).hidden = s !== screen;
-  if (screen === 'screenCats') renderCats();
+// ---------- Вкладки ----------
+const TITLES = { tabList: 'Список покупок', tabProducts: 'Продукты', tabSettings: 'Настройки' };
+function show(tab) {
+  for (const t of Object.keys(TITLES)) $(t).hidden = t !== tab;
+  document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  $('title').textContent = TITLES[tab];
+  if (tab === 'tabProducts') renderProducts();
+  if (tab === 'tabSettings') renderCats();
+  window.scrollTo(0, 0);
 }
-$('btnCats').onclick = () => show('screenCats');
-$('btnSettings').onclick = () => show('screenSettings');
-document.querySelectorAll('.back').forEach(b => b.onclick = () => show('screenList'));
+document.querySelectorAll('.tabbar button').forEach(b => b.onclick = () => show(b.dataset.tab));
 
 // ---------- Настройки ----------
 $('dbInput').value = dbUrl;
@@ -293,7 +379,7 @@ $('shareCopy').onclick = () => {
   else navigator.clipboard.writeText(v);
 };
 $('gemSave').onclick = () => write({ 'settings/geminiKey': $('gemInput').value.trim() || null });
-if (!db) show('screenSettings');
+if (!db) show('tabSettings');
 
 // ---------- Голосовой ввод ----------
 let rec = null, chunks = [], tick = null, results = [];
@@ -307,7 +393,7 @@ function vClose() {
 }
 $('micBtn').onclick = async () => {
   if (!db) return;
-  if (!settings.geminiKey) { alert('Сначала добавь ключ Gemini в настройках ⚙'); return show('screenSettings'); }
+  if (!settings.geminiKey) { alert('Сначала добавь ключ Gemini в настройках ⚙'); return show('tabSettings'); }
   vErr(''); vShow('vRec'); $('voice').hidden = false;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
