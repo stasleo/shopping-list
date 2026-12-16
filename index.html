@@ -91,8 +91,7 @@
   <form id="editForm" class="sheet-body" autocomplete="off">
     <div class="grab"></div>
     <div class="row-icon">
-      <span id="edPrev" class="pico big"></span>
-      <label class="ico">Эмодзи <input id="edIcon" maxlength="8" placeholder="😀"></label>
+      <div class="ico"><span class="lbl">Иконка</span><button type="button" id="edPrev" class="pico big" aria-label="Выбрать иконку"></button></div>
       <label class="grow">Название <input id="edName" required></label>
     </div>
     <label>Заметка <input id="edNote" placeholder="например: 2л, только Międzybórz"></label>
@@ -107,6 +106,16 @@
       <button type="button" id="edDelete" class="link danger">🗑 Удалить продукт</button>
     </div>
   </form>
+</div>
+
+<div id="picker" class="sheet" hidden>
+  <div class="sheet-body">
+    <div class="grab"></div>
+    <h2 class="pk-title">Выбери иконку</h2>
+    <div class="row"><button type="button" id="pkAuto">Подобрать по названию</button><button type="button" id="pkEmoji">Свой эмодзи…</button></div>
+    <div id="pkGrid"></div>
+    <div class="row"><button type="button" id="pkClose">Закрыть</button></div>
+  </div>
 </div>
 
 <div id="voice" class="sheet" hidden>

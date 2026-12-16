@@ -1,5 +1,5 @@
 import { initializeApp, getDatabase, ref, onValue, update, push, connectDatabaseEmulator } from './vendor/firebase.js';
-import { catStyle, prodIcon, iconHtml } from './icons.js';
+import { catStyle, prodIcon, iconHtml, ICON_GROUPS } from './icons.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -123,7 +123,7 @@ function render() {
   $('empty').hidden = !!(todo.length || done.length);
   $('badge').textContent = todo.length || '';
   if (!$('tabProducts').hidden) renderProducts();
-  if (!$('tabSettings').hidden && !$('catList').contains(document.activeElement)) renderCats();
+  if (!$('tabSettings').hidden && !document.activeElement?.matches?.('#catList input:not([type=color])')) renderCats();
 }
 
 function rowBase(id, p, style) {
@@ -235,7 +235,7 @@ $('addForm').onsubmit = e => {
 };
 
 // ---------- Редактирование товара ----------
-let editId = null, editCats = {}, editActivate = true;
+let editId = null, editCats = {}, editActivate = true, editIcon = null;
 function openEdit(id, name = '', addToList = true) {
   if (!db) return;
   editId = id;
@@ -243,8 +243,7 @@ function openEdit(id, name = '', addToList = true) {
   const p = id ? prods[id] : { name, cats: {}, note: '' };
   $('edName').value = p.name;
   $('edNote').value = p.note || '';
-  $('edIcon').value = p.icon || '';
-  $('edIcon').value = /^[a-z-]+$/.test(p.icon || '') ? '' : (p.icon || '');
+  editIcon = p.icon || null;
   showEdPrev();
   editCats = { ...(p.cats || {}) };
   renderChips();
@@ -254,10 +253,10 @@ function openEdit(id, name = '', addToList = true) {
   (id ? $('edNote') : $('edName')).focus();
 }
 function showEdPrev() {
-  $('edPrev').innerHTML = iconHtml($('edIcon').value.trim() || prodIcon({ name: $('edName').value }) || 'shopping-cart');
+  $('edPrev').innerHTML = iconHtml(editIcon || prodIcon({ name: $('edName').value }) || 'shopping-cart');
 }
 $('edName').addEventListener('input', showEdPrev);
-$('edIcon').addEventListener('input', showEdPrev);
+$('edPrev').onclick = () => pickIcon(editIcon, v => { editIcon = v; showEdPrev(); });
 function renderChips() {
   const box = $('edCats');
   box.innerHTML = '';
@@ -286,7 +285,7 @@ $('editForm').onsubmit = e => {
     ...base,
     [`products/${id}/name`]: name,
     [`products/${id}/note`]: $('edNote').value.trim(),
-    [`products/${id}/icon`]: $('edIcon').value.trim() || null,
+    [`products/${id}/icon`]: editIcon || null,
     [`products/${id}/cats`]: Object.keys(editCats).length ? editCats : null,
   });
   closeSheet();
@@ -318,16 +317,13 @@ function renderCats() {
     const st = catStyle(c, i);
     const li = document.createElement('li');
     li.style.setProperty('--c', st.color);
-    li.innerHTML = `<input type="color" class="ccol" title="Цвет"><button class="pico cprev" title="Сменить иконку (эмодзи)"></button><input class="cname"><button class="up">↑</button><button class="down">↓</button><button class="del">✕</button>`;
+    li.innerHTML = `<input type="color" class="ccol" title="Цвет"><button class="pico cprev" title="Выбрать иконку"></button><input class="cname"><button class="up">↑</button><button class="down">↓</button><button class="del">✕</button>`;
     const col = li.querySelector('.ccol'), inp = li.querySelector('.cname');
     col.value = st.color;
     li.querySelector('.cprev').innerHTML = iconHtml(st.icon);
     inp.value = c.name;
     col.onchange = () => write({ [`categories/${cid}/color`]: col.value });
-    li.querySelector('.cprev').onclick = () => {
-      const v = prompt('Эмодзи для категории «' + c.name + '» (пусто — вернуть стандартную иконку):', c.icon && !/^[a-z-]+$/.test(c.icon) ? c.icon : '');
-      if (v !== null) write({ [`categories/${cid}/icon`]: v.trim() || null });
-    };
+    li.querySelector('.cprev').onclick = () => pickIcon(c.icon || null, v => write({ [`categories/${cid}/icon`]: v }));
     inp.onchange = () => inp.value.trim() && write({ [`categories/${cid}/name`]: inp.value.trim() });
     const swap = j => {
       if (j < 0 || j >= list.length) return;
@@ -356,6 +352,37 @@ $('catForm').onsubmit = e => {
   write({ [`categories/${push(ref(db, 'categories')).key}`]: { name, order: max + 1 } });
   $('catInput').value = '';
 };
+
+// ---------- Выбор иконки ----------
+let pickCb = null;
+function pickIcon(current, cb) {
+  pickCb = cb;
+  const grid = $('pkGrid');
+  grid.innerHTML = '';
+  for (const [title, ids] of ICON_GROUPS) {
+    const h = document.createElement('h4');
+    h.textContent = title;
+    const box = document.createElement('div');
+    box.className = 'pk-icons';
+    for (const id of ids) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pk' + (id === current ? ' on' : '');
+      b.innerHTML = iconHtml(id);
+      b.dataset.id = id;
+      b.onclick = () => done(id);
+      box.append(b);
+    }
+    grid.append(h, box);
+  }
+  $('picker').hidden = false;
+  $('picker').querySelector('.sheet-body').scrollTop = 0;
+}
+function done(v) { $('picker').hidden = true; pickCb && pickCb(v); pickCb = null; }
+$('pkAuto').onclick = () => done(null);
+$('pkEmoji').onclick = () => { const v = prompt('Вставь свой эмодзи:'); if (v && v.trim()) done(v.trim()); };
+$('pkClose').onclick = () => { $('picker').hidden = true; pickCb = null; };
+$('picker').onclick = e => { if (e.target.id === 'picker') $('pkClose').click(); };
 
 // ---------- Вкладки ----------
 addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 8), { passive: true });
