@@ -188,3 +188,10 @@ button.pico.big { background: #f4f4f9; box-shadow: none; padding: 7px; }
 .row-icon .lbl { display: block; font-size: 14px; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
 .row-icon { align-items: flex-start; }
 .row-icon .ico { margin-bottom: 14px; }
+/* Плашка «Отменить» */
+.toast { position: fixed; left: 16px; right: 16px; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 9; display: flex; align-items: center; gap: 12px;
+  background: #23213a; color: #fff; border-radius: 16px; padding: 10px 10px 10px 16px; box-shadow: 0 8px 24px rgba(20, 18, 50, .25); animation: toastIn .2s ease-out; }
+.toast[hidden] { display: none; }
+.toast span { flex: 1; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast button { flex: none; background: none; box-shadow: none; color: #a5b4fc; font-weight: 800; font-size: 14px; padding: 8px 10px; min-height: 0; }
+@keyframes toastIn { from { opacity: 0; transform: translateY(12px); } }
