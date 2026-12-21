@@ -148,10 +148,32 @@ function itemRow(id, p, checked, style) {
   if (checked) li.classList.add('done');
   li.querySelector('.mark').className = 'box';
   li.onclick = () => {
-    if (li.isLong()) return;
-    write({ [`products/${id}/checked`]: !checked, [`products/${id}/checkedAt`]: Date.now() });
+    if (li.isLong() || li.leaving) return;
+    li.leaving = true;
+    li.classList.toggle('done', !checked);
+    // Плавно уезжает и схлопывается, потом пишем в базу
+    li.style.overflow = 'hidden';
+    li.animate([
+      { height: li.offsetHeight + 'px', opacity: 1, transform: 'none' },
+      { height: '0px', minHeight: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0, transform: 'translateX(40px)' },
+    ], { duration: 300, delay: 150, easing: 'ease-in', fill: 'forwards' });
+    setTimeout(() => {
+      write({ [`products/${id}/checked`]: !checked, [`products/${id}/checkedAt`]: Date.now() });
+      showUndo(`«${p.name}» ${checked ? 'вернули в список' : 'в корзине'}`, { [`products/${id}/checked`]: checked });
+    }, 450);
   };
   return li;
+}
+
+// Плашка «Отменить» внизу экрана, 5 секунд
+let undoTimer;
+function showUndo(text, upd) {
+  const t = $('toast');
+  t.querySelector('span').textContent = text;
+  t.querySelector('button').onclick = () => { write(upd); t.hidden = true; };
+  t.hidden = false;
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => t.hidden = true, 5000);
 }
 
 // ---------- Вкладка «Продукты» ----------
