@@ -1,4 +1,4 @@
-const CACHE = 'shop-v8';
+const CACHE = 'shop-v9';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'icons.js', 'icons-data.js', 'config.js', 'vendor/firebase.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

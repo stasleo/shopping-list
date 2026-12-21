@@ -24,6 +24,7 @@ if (emu) {
 
 // ---------- Состояние ----------
 let cats = {};      // id -> {name, order}
+let revealId = null; // товар, который вернули кнопкой «Отменить»
 let prods = {};     // id -> {name, cats:{id:true}, active, checked, note, checkedAt}
 let settings = {};  // {geminiKey}
 const cache = JSON.parse(localStorage.getItem('cache') || '{}');
@@ -146,6 +147,15 @@ function rowBase(id, p, style) {
 function itemRow(id, p, checked, style) {
   const li = rowBase(id, p, style);
   if (checked) li.classList.add('done');
+  // После «Отменить» строка выезжает обратно (обратная анимация)
+  if (revealId === id) {
+    li.style.overflow = 'hidden';
+    requestAnimationFrame(() => li.animate([
+      { height: '0px', minHeight: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0, transform: 'translateX(40px)' },
+      { height: li.offsetHeight + 'px', opacity: 1, transform: 'none' },
+    ], { duration: 300, easing: 'ease-out' }).finished.then(() => li.style.overflow = ''));
+    queueMicrotask(() => revealId = null);
+  }
   li.querySelector('.mark').className = 'box';
   li.onclick = () => {
     if (li.isLong() || li.leaving) return;
@@ -159,7 +169,7 @@ function itemRow(id, p, checked, style) {
     ], { duration: 300, delay: 150, easing: 'ease-in', fill: 'forwards' });
     setTimeout(() => {
       write({ [`products/${id}/checked`]: !checked, [`products/${id}/checkedAt`]: Date.now() });
-      showUndo(`«${p.name}» ${checked ? 'вернули в список' : 'в корзине'}`, { [`products/${id}/checked`]: checked });
+      showUndo(`«${p.name}» ${checked ? 'вернули в список' : 'в корзине'}`, id, { [`products/${id}/checked`]: checked });
     }, 450);
   };
   return li;
@@ -167,10 +177,10 @@ function itemRow(id, p, checked, style) {
 
 // Плашка «Отменить» внизу экрана, 5 секунд
 let undoTimer;
-function showUndo(text, upd) {
+function showUndo(text, id, upd) {
   const t = $('toast');
   t.querySelector('span').textContent = text;
-  t.querySelector('button').onclick = () => { write(upd); t.hidden = true; };
+  t.querySelector('button').onclick = () => { revealId = id; write(upd); t.hidden = true; };
   t.hidden = false;
   clearTimeout(undoTimer);
   undoTimer = setTimeout(() => t.hidden = true, 5000);
