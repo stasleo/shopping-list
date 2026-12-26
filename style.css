@@ -56,14 +56,14 @@ form#addForm, #prodForm, form#catForm { display: flex; gap: 10px; align-items: c
 #empty { text-align: center; padding: 48px 24px; background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); margin-top: 18px; }
 
 /* --- карточки категорий --- */
-.group { margin-top: 18px; background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
-.group h3 { display: flex; align-items: center; gap: 12px; margin: 0; padding: 14px 16px 10px; font-size: 18px; font-weight: 800; letter-spacing: -.01em;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 14%, #fff), #fff); }
-.group h3 .cname { flex: 1; min-width: 0; }
-.cico { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; font-size: 24px; background: color-mix(in srgb, var(--c) 24%, #fff); }
-.cnt { font-size: 13px; font-weight: 700; color: color-mix(in srgb, var(--c) 70%, #000); background: color-mix(in srgb, var(--c) 16%, #fff);
-  padding: 3px 10px; border-radius: 99px; }
-ul.items { list-style: none; margin: 0; padding: 0 0 6px; }
+/* категория: пастельный чип-заголовок над белой карточкой с товарами */
+.group { margin-top: 20px; }
+.group h3 { display: flex; width: fit-content; max-width: 100%; align-items: center; gap: 8px; margin: 0 0 8px; padding: 5px 14px 5px 5px;
+  font-size: 16px; font-weight: 800; letter-spacing: -.01em; border-radius: 99px; background: color-mix(in srgb, var(--c) 26%, #fff); }
+.group h3 .cname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cico { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font-size: 18px; background: #fff; }
+.cnt { font-size: 14px; font-weight: 700; color: color-mix(in srgb, var(--c) 60%, #000); padding-left: 2px; }
+ul.items { list-style: none; margin: 0; padding: 4px 0; background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
 .item { display: flex; align-items: center; gap: 12px; padding: 9px 6px 9px 16px; min-height: 62px; position: relative;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .item + .item::before { content: ''; position: absolute; top: 0; left: 70px; right: 16px; border-top: 1px solid var(--line); }
@@ -162,7 +162,7 @@ h2 small { display: block; font-weight: 500; font-size: 14px; color: var(--muted
 /* --- иконки (SVG из icons-data.js) --- */
 .pico svg, .cico svg { width: 100%; height: 100%; display: block; stroke: none; stroke-width: 0; }
 .pico { padding: 5px; }
-.cico { padding: 6px; }
+.cico { padding: 5px; }
 .pico.sm { width: 28px; height: 28px; border-radius: 9px; padding: 3px; display: inline-grid; margin-right: 10px; flex: none; }
 .pico.big { width: 56px; height: 56px; border-radius: 16px; padding: 7px; flex: none; background: #f4f4f9; }
 .suggest li { display: flex; align-items: center; }
