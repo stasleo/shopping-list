@@ -195,3 +195,9 @@ button.pico.big { background: #f4f4f9; box-shadow: none; padding: 7px; }
 .toast span { flex: 1; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .toast button { flex: none; background: none; box-shadow: none; color: #a5b4fc; font-weight: 800; font-size: 14px; padding: 8px 10px; min-height: 0; }
 @keyframes toastIn { from { opacity: 0; transform: translateY(12px); } }
+
+/* «Продукты»: поиск и «+» закреплены под шапкой при скролле; без счётчиков в категориях */
+#prodForm { position: sticky; top: 55px; z-index: 4; margin: 0 -16px; padding: 4px 16px 10px; }
+body.scrolled #prodForm { background: rgba(243, 242, 252, .96); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 0 0 100vmax rgba(243, 242, 252, .96); clip-path: inset(0 -100vmax); }
+#prodList .cnt { display: none; }
