@@ -214,8 +214,24 @@ function renderProducts() {
     box.append(sec);
   }
   if (!all.length) box.innerHTML = '<p class="hint">Ничего не найдено. Нажми +, чтобы создать продукт.</p>';
+  $('catBtn').hidden = !all.length;
   window.scrollTo(0, y);
 }
+// Кнопка «Категории»: сетка всех категорий, тап — переход к выбранной
+$('catBtn').onclick = () => {
+  const secs = [...$('prodList').querySelectorAll('.group')];
+  const cur = Math.max(0, secs.findLastIndex(s => s.getBoundingClientRect().top < 150));
+  $('catGrid').replaceChildren(...secs.map((sec, i) => {
+    const b = document.createElement('button');
+    b.style.setProperty('--c', sec.style.getPropertyValue('--c'));
+    b.classList.toggle('on', i === cur);
+    b.append(sec.querySelector('.cico').cloneNode(true), sec.querySelector('.cname').textContent);
+    b.onclick = () => { $('catSheet').hidden = true; $('prodList').children[i]?.scrollIntoView(); };
+    return b;
+  }));
+  $('catSheet').hidden = false;
+};
+$('catSheet').onclick = e => { if (e.target.id === 'catSheet') $('catSheet').hidden = true; };
 $('prodSearch').addEventListener('input', renderProducts);
 $('prodForm').onsubmit = e => {
   e.preventDefault();
