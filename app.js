@@ -191,10 +191,7 @@ function renderProducts() {
   const q = norm($('prodSearch').value);
   const box = $('prodList');
   const y = window.scrollY;
-  const nav = $('catNav');
-  const x = nav.scrollLeft;
   box.innerHTML = '';
-  nav.innerHTML = '';
   const all = Object.entries(prods).filter(([, p]) => !q || norm(p.name).includes(q));
   for (const g of groupByCat(all)) {
     const [sec, ul] = groupCard(g);
@@ -215,36 +212,26 @@ function renderProducts() {
       ul.append(li);
     });
     box.append(sec);
-    nav.append(navChip(g, sec));
   }
   if (!all.length) box.innerHTML = '<p class="hint">Ничего не найдено. Нажми +, чтобы создать продукт.</p>';
+  $('catBtn').hidden = !all.length;
   window.scrollTo(0, y);
-  nav.scrollLeft = x;
-  markCat();
 }
-// Лента категорий: тап — переход к категории, при прокрутке подсвечивается текущая
-function navChip(g, sec) {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.style.setProperty('--c', g.color);
-  b.innerHTML = '<span class="cico"></span><span></span>';
-  b.firstChild.innerHTML = iconHtml(g.icon);
-  b.lastChild.textContent = g.name;
-  b.onclick = () => sec.scrollIntoView();
-  return b;
-}
-function markCat() {
-  if ($('tabProducts').hidden) return;
-  const nav = $('catNav');
+// Кнопка «Категории»: сетка всех категорий, тап — переход к выбранной
+$('catBtn').onclick = () => {
   const secs = [...$('prodList').querySelectorAll('.group')];
-  const cur = Math.max(0, secs.findLastIndex(s => s.getBoundingClientRect().top < 200));
-  const chip = nav.children[cur];
-  if (!chip || chip.classList.contains('on')) return;
-  nav.querySelector('.on')?.classList.remove('on');
-  chip.classList.add('on');
-  nav.scrollTo({ left: chip.offsetLeft - (nav.clientWidth - chip.offsetWidth) / 2, behavior: 'smooth' });
-}
-addEventListener('scroll', markCat, { passive: true });
+  const cur = Math.max(0, secs.findLastIndex(s => s.getBoundingClientRect().top < 150));
+  $('catGrid').replaceChildren(...secs.map((sec, i) => {
+    const b = document.createElement('button');
+    b.style.setProperty('--c', sec.style.getPropertyValue('--c'));
+    b.classList.toggle('on', i === cur);
+    b.append(sec.querySelector('.cico').cloneNode(true), sec.querySelector('.cname').textContent);
+    b.onclick = () => { $('catSheet').hidden = true; $('prodList').children[i]?.scrollIntoView(); };
+    return b;
+  }));
+  $('catSheet').hidden = false;
+};
+$('catSheet').onclick = e => { if (e.target.id === 'catSheet') $('catSheet').hidden = true; };
 $('prodSearch').addEventListener('input', renderProducts);
 $('prodForm').onsubmit = e => {
   e.preventDefault();
