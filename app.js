@@ -224,7 +224,7 @@ function swipeToLater(li, id, p) {
     ], { duration: 350, easing: 'ease-out', fill: 'forwards' });
     setTimeout(() => {
       write({ [`products/${id}/later`]: true });
-      showUndo(`«${p.name}» отложен`, id, { [`products/${id}/later`]: null });
+      showUndo(`«${p.name}» в «Отложено»`, id, { [`products/${id}/later`]: null });
     }, 350);
   };
   li.addEventListener('pointerup', end);
@@ -331,7 +331,7 @@ function renderSuggest() {
   for (const [id, p] of matches) {
     const li = document.createElement('li');
     li.innerHTML = '<span class="pico sm">' + iconHtml(prodIcon(p) || firstStyle(p).icon) + '</span><span></span>';
-    li.lastChild.textContent = p.name + (inList(p) ? ' — уже в списке' : isLater(p) ? ' — отложен' : '');
+    li.lastChild.textContent = p.name + (inList(p) ? ' — уже в списке' : isLater(p) ? ' — в «Отложено»' : '');
     if (inList(p)) li.className = 'muted';
     li.onclick = () => { activate(id); input.value = ''; ul.innerHTML = ''; input.focus(); };
     ul.append(li);
