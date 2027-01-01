@@ -1,5 +1,6 @@
 // Цвета и иконки по умолчанию. Можно переопределить: у категории поля color/icon, у товара поле icon (эмодзи или id иконки).
 import { ICONS } from './icons-data.js';
+import { EMOJI } from './emoji-data.js';
 
 const CATS = [["овощ", "broccoli", "#43a047"], ["сухофрукт", "raisins", "#9c5a3c"], ["фрукт", "red-apple", "#7cb342"], ["зелен", "herb", "#43a047"], ["бакале", "sheaf-of-rice", "#f9a825"], ["хлеб", "bread", "#a1887f"], ["замороз", "snowflake", "#1e88e5"], ["рыб", "fish", "#00897b"], ["мяс", "cut-of-meat", "#e53935"], ["кулинар", "cut-of-meat", "#e53935"], ["молоч", "glass-of-milk", "#e8d9b5"], ["приправ", "salt", "#ef6c00"], ["специ", "salt", "#ef6c00"], ["хоз", "roll-of-paper", "#8e24aa"], ["космет", "lotion-bottle", "#8e24aa"], ["бытов", "roll-of-paper", "#8e24aa"], ["полезн", "chocolate-bar", "#d81b60"], ["сладо", "candy", "#d81b60"], ["напит", "cup-with-straw", "#00acc1"], ["консерв", "canned-food", "#6d4c41"], ["друг", "shopping-cart", "#78909c"]];
 const RULES = [["^для (курицы|индюш|рыб|картошки)", "spice-jar"], ["смесь перцев", "pepper-mix"], ["перец душистый", "spice-jar"], ["острые перчик", "hot-pepper"], ["перец|перчик", "red-bell-pepper"], ["брокколи", "broccoli"], ["картош|картоф", "potato"], ["морков", "carrot"], ["колбаса сухая", "salami"], ["кабанос|колбас|сосиск", "sausage"], ["салат из капусты", "green-salad"], ["салат айсберг|ледяной салат|пекинск|салат", "leafy-green"], ["капуст", "cabbage"], ["руккол|рошпунк", "leafy-green"], ["петрушк|укроп|лавров|майоран", "herb"], ["авокадо", "avocado"], ["кабачок", "zucchini"], ["набор для бульона", "broth-set"], ["огурчик", "pickles"], ["огурц", "cucumber"], ["помидор|томат", "tomato"], ["свёкл|свекл", "beet"], ["семена", "seeds"], ["лук", "onion"], ["чеснок", "garlic"], ["шампиньон", "brown-mushroom"], ["горошек", "pea-pod"], ["кукуруз(?!н)", "ear-of-corn"], ["виноград", "grapes"], ["инжир", "fig"], ["изюм", "raisins"], ["клюкв", "dried-cranberry"], ["апельсин", "tangerine"], ["арбуз", "watermelon"], ["банан", "banana"], ["вишн|черешн", "cherries"], ["клубник", "strawberry"], ["малин", "raspberry"], ["нектарин|персик", "peach"], ["черник|ягод", "blueberries"], ["яблок", "red-apple"], ["пюре", "puree"], ["лимонная кислота", "lemon"], ["киндер", "chocolate-egg"], ["яйц", "egg"], ["питьев", "kefir"], ["йогурт", "yogurt"], ["сметан", "sour-cream"], ["кефир", "kefir"], ["молок", "glass-of-milk"], ["творожный сыр", "cream-cheese"], ["творог", "cottage-cheese"], ["камамбер", "camembert"], ["пармезан|сыр", "cheese-wedge"], ["масло сливоч", "butter"], ["каша с|овсян|мюсли", "bowl-with-spoon"], ["манная", "semolina"], ["гречк|булгур", "buckwheat"], ["кускус", "couscous"], ["макарон", "spaghetti"], ["масло оливк", "olive-oil"], ["масло подсолн", "sunflower"], ["арахисов", "peanut-butter"], ["мук", "flour"], ["крахмал", "starch"], ["какао|какое", "cocoa"], ["краситель", "artist-palette"], ["орех|орешк", "peanuts"], ["рис ", "rice-bag"], ["сахар", "sugar"], ["сода", "baking-soda"], ["соев", "soy-sauce"], ["соль", "salt"], ["уксус", "vinegar"], ["ванил", "vanilla"], ["порошок для выпекания", "baking-powder"], ["крабов", "crab-sticks"], ["рыбные палочки", "fish-sticks"], ["тесто для пицц", "pizza"], ["тесто", "croissant"], ["стручков", "green-beans"], ["фасоль маринов", "beans-jar"], ["нутелл", "nutella"], ["нут", "chickpeas-jar"], ["фасол", "beans"], ["красная рыба", "salmon"], ["икра", "caviar"], ["шпрот", "sprats"], ["консерв|тунец", "fish-tin"], ["рыб|скумбри|сельд|селёдк|селедк", "fish"], ["фарш курин|куриный фарш", "chicken-mince"], ["индейк|курин|курица", "poultry-leg"], ["фарш", "ground-meat"], ["говяд", "cut-of-meat"], ["колбаса сухая", "salami"], ["кабанос|колбас|сосиск", "sausage"], ["мясо в банке|тушён|тушен", "canned-meat"], ["нарезк|мясо в вакуум|мясо нарез|озор", "cold-cuts"], ["сало", "bacon"], ["варень", "jam"], ["горчиц", "mustard"], ["кетчуп", "ketchup"], ["майонез", "mayo"], ["лаваш", "flatbread"], ["мёд|(^| )мед($| )", "honey-pot"], ["оливк", "olive"], ["багет", "baguette-bread"], ["хлеб", "bread"], ["чай", "teacup-without-handle"], ["кофе", "hot-beverage"], ["туалетная бумага", "roll-of-paper"], ["бумага для", "sandwich-paper"], ["фольг", "foil"], ["бидон", "jerrycan"], ["полотенц", "roll-of-paper"], ["влажные салфетк", "wipes"], ["салфетк", "napkins"], ["зажигалк", "lighter"], ["керамзит", "potted-plant"], ["крот", "drain-cleaner"], ["освежитель|пшикалк", "spray-bottle"], ["пленк", "cling-film"], ["солнцезащит", "sunscreen"], ["змывар", "dishwasher-tabs"], ["стираль", "washing-powder"], ["уголь", "charcoal"], ["доместос", "bleach"], ["скотч", "paper-tape"], ["мытья посуды", "detergent"], ["мытья пола", "floor-cleaner"], ["унитаз", "toilet-tabs"], ["батончик|сникерс", "chocolate-bar"], ["вафл", "waffle"], ["рафаэл", "round-candy"], ["мармелад", "gummies"], ["печенье соленое", "pretzel"], ["печень", "cookie"], ["чипс", "chips"], ["безалкогольное", "wine-glass"], ["вино белое", "white-wine"], ["вино", "wine-glass"], ["шампанск|игрист|просекк", "bottle-with-popping-cork"], ["вода|минерал", "water-bottle"], ["изотоник", "sport-drink"], ["мартини", "cocktail-glass"], ["пиво", "beer-mug"], ["сироп", "syrup"], ["сок", "juice"], ["спрайт|швепс", "soda-can"]].map(([re, id]) => [new RegExp('(^|[^а-яёa-z])(?:' + re + ')', 'i'), id]);
@@ -12,12 +13,26 @@ export function catStyle(cat, i = 0) {
   return { color: cat?.color || (hit ? hit[2] : PALETTE[i % PALETTE.length]), icon: cat?.icon || (hit ? hit[1] : 'shopping-cart') };
 }
 
-// Иконка продукта: своя (поле icon) → по правилам из названия → null
+// Основа слова: без окончания, чтобы «креветки» нашли «креветка»
+export const stem = w => {
+  w = w.toLowerCase().replace(/ё/g, 'е');
+  const s = w.replace(/(ов|ами|ями)$/, '').replace(/[аеиоуыэюяьй]+$/, '');
+  return s.length > 2 ? s : w;
+};
+function emojiFor(name) {
+  for (const w of name.match(/[а-яё]{3,}/gi) || []) {
+    const s = stem(w);
+    if (Object.hasOwn(EMOJI, s)) return EMOJI[s];
+  }
+  return null;
+}
+
+// Иконка продукта: своя (поле icon) → по правилам из названия → эмодзи по слову → null
 export function prodIcon(p) {
   if (p?.icon) return p.icon;
   const n = (p?.name || '').toLowerCase().replace(/ё/g, 'ё');
   const hit = RULES.find(([re]) => re.test(n));
-  return hit ? hit[1] : null;
+  return hit ? hit[1] : emojiFor(n);
 }
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

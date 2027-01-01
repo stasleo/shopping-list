@@ -96,10 +96,15 @@ ul.items { list-style: none; margin: 0; padding: 4px 0; background: var(--card);
 .prod.sel .name { font-weight: 700; }
 
 /* --- нижние листы --- */
-.sheet { position: fixed; inset: 0; z-index: 10; background: rgba(29, 27, 46, .35); display: flex; align-items: flex-end; justify-content: center; }
+/* --vt/--vh — видимая часть экрана над клавиатурой (см. fitSheets в app.js) */
+.sheet { position: fixed; left: 0; right: 0; top: var(--vt, 0px); height: var(--vh, 100%); z-index: 10; background: rgba(29, 27, 46, .35); display: flex; align-items: flex-end; justify-content: center; }
 .sheet[hidden] { display: none; }
 .sheet-body { background: var(--card); width: 100%; max-width: 640px; border-radius: 28px 28px 0 0; padding: 10px 20px calc(20px + env(safe-area-inset-bottom));
-  max-height: 90vh; overflow: auto; box-shadow: 0 -10px 40px rgba(29, 27, 46, .15); }
+  max-height: 90%; overflow: auto; box-shadow: 0 -10px 40px rgba(29, 27, 46, .15); }
+/* «Сохранить» всегда видна: прилипает к низу листа */
+#editForm { padding-bottom: 0; scroll-padding-bottom: 110px; }
+.sheet-foot { position: sticky; bottom: 0; margin: 6px -20px 0; padding: 2px 20px calc(14px + env(safe-area-inset-bottom)); background: var(--card); box-shadow: 0 -1px 0 var(--line); }
+.sheet-foot .err { margin: 8px 0 0; font-size: 15px; font-weight: 600; }
 .grab { width: 40px; height: 5px; border-radius: 3px; background: #e2e1ea; margin: 0 auto 16px; }
 .sheet input, #tabSettings input { box-shadow: none; background: #f4f4f9; }
 .sheet label, #tabSettings label { display: block; margin-bottom: 14px; font-size: 14px; color: var(--muted); font-weight: 600; }
@@ -192,7 +197,7 @@ button.pico.big { background: #f4f4f9; box-shadow: none; padding: 7px; }
 .toast { position: fixed; left: 16px; right: 16px; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 9; display: flex; align-items: center; gap: 12px;
   background: #23213a; color: #fff; border-radius: 16px; padding: 10px 10px 10px 16px; box-shadow: 0 8px 24px rgba(20, 18, 50, .25); animation: toastIn .2s ease-out; }
 .toast[hidden] { display: none; }
-.toast span { flex: 1; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast span { flex: 1; font-size: 14px; padding: 6px 0; overflow-wrap: anywhere; }
 .toast button { flex: none; background: none; box-shadow: none; color: #a5b4fc; font-weight: 800; font-size: 14px; padding: 8px 10px; min-height: 0; }
 @keyframes toastIn { from { opacity: 0; transform: translateY(12px); } }
 
