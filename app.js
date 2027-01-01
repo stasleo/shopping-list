@@ -33,7 +33,7 @@ if (cache.prods) prods = cache.prods;
 
 const DEFAULT_CATS = ['Овощи', 'Фрукты', 'Бакалея', 'Заморозка', 'Рыба', 'Мясо / кулинария', 'Другое', 'Приправы', 'Молочка', 'Хозтовары и косметика', 'Полезности', 'Напитки'];
 const coll = new Intl.Collator('ru', { sensitivity: 'base' });
-const norm = s => s.trim().toLowerCase().replace(/ё/g, 'е');
+const norm = s => s.trim().toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ');
 const write = upd => db && update(ref(db), upd).catch(e => alert('Ошибка записи: ' + e.message));
 const newId = () => push(ref(db, 'products')).key;
 
@@ -180,6 +180,7 @@ let undoTimer;
 function showUndo(text, id, upd) {
   const t = $('toast');
   t.querySelector('span').textContent = text;
+  t.querySelector('button').hidden = !upd;
   t.querySelector('button').onclick = () => { revealId = id; write(upd); t.hidden = true; };
   t.hidden = false;
   clearTimeout(undoTimer);
@@ -237,7 +238,7 @@ $('prodForm').onsubmit = e => {
   e.preventDefault();
   const name = $('prodSearch').value.trim();
   const found = name && findByName(name);
-  if (found) return openEdit(found[0]);
+  if (found) { $('prodSearch').value = ''; renderProducts(); return addExisting(found); }
   openEdit(null, name, false);
 };
 
@@ -249,6 +250,16 @@ function findByName(name) {
 }
 function activate(id) {
   write({ [`products/${id}/active`]: true, [`products/${id}/checked`]: false });
+}
+const catNames = p => sortedCats().filter(([cid]) => p.cats && p.cats[cid]).map(([, c]) => `«${c.name}»`).join(', ') || `«${OTHER.name}»`;
+// Дубликат не создаём: говорим, где продукт уже есть, и сразу кладём его в список
+function addExisting([id, p]) {
+  const inList = p.active && !p.checked;
+  const text = `«${p.name}» уже есть в категории ${catNames(p)}`;
+  if (inList) return showUndo(text + ' и уже в списке');
+  const undo = { [`products/${id}/active`]: !!p.active, [`products/${id}/checked`]: !!p.checked };
+  activate(id);
+  showUndo(text + ' — добавлен в список', null, undo);
 }
 input.addEventListener('input', renderSuggest);
 input.addEventListener('focus', renderSuggest);
@@ -278,7 +289,7 @@ $('addForm').onsubmit = e => {
   const found = findByName(name);
   input.value = '';
   $('suggest').innerHTML = '';
-  if (found) { activate(found[0]); return; }
+  if (found) return addExisting(found);
   openEdit(null, name);
 };
 
@@ -291,7 +302,9 @@ function openEdit(id, name = '', addToList = true) {
   const p = id ? prods[id] : { name, cats: {}, note: '' };
   $('edName').value = p.name;
   $('edNote').value = p.note || '';
-  editIcon = p.icon || null;
+  // У существующего продукта иконка не меняется при переименовании
+  editIcon = id ? prodIcon(p) : null;
+  edErr('');
   showEdPrev();
   editCats = { ...(p.cats || {}) };
   renderChips();
@@ -303,8 +316,13 @@ function openEdit(id, name = '', addToList = true) {
 function showEdPrev() {
   $('edPrev').innerHTML = iconHtml(editIcon || prodIcon({ name: $('edName').value }) || 'shopping-cart');
 }
-$('edName').addEventListener('input', showEdPrev);
-$('edPrev').onclick = () => pickIcon(editIcon, v => { editIcon = v; showEdPrev(); });
+const edErr = msg => { $('edErr').hidden = !msg; $('edErr').textContent = msg; };
+$('edName').addEventListener('input', () => { edErr(''); showEdPrev(); });
+// v = null — «Подобрать по названию»; если подобрать нечего, остаётся прежняя
+$('edPrev').onclick = () => pickIcon(editIcon, v => {
+  editIcon = v || (editId ? prodIcon({ name: $('edName').value }) || editIcon : null);
+  showEdPrev();
+});
 function renderChips() {
   const box = $('edCats');
   box.innerHTML = '';
@@ -316,7 +334,7 @@ function renderChips() {
     b.style.setProperty('--c', st.color);
     b.innerHTML = '<span class="pico sm">' + iconHtml(st.icon) + '</span><span></span>';
     b.lastChild.textContent = c.name;
-    b.onclick = () => { if (editCats[cid]) delete editCats[cid]; else editCats[cid] = true; renderChips(); };
+    b.onclick = () => { if (editCats[cid]) delete editCats[cid]; else editCats[cid] = true; edErr(''); renderChips(); };
     box.append(b);
   });
 }
@@ -327,13 +345,20 @@ $('editForm').onsubmit = e => {
   e.preventDefault();
   const name = $('edName').value.trim();
   if (!name) return;
+  const dup = (!editId || norm(name) !== norm(prods[editId]?.name || '')) && findByName(name);
+  if (dup && dup[0] !== editId) {
+    if (editId) return edErr(`«${dup[1].name}» уже есть в категории ${catNames(dup[1])}`);
+    closeSheet();
+    return addExisting(dup);
+  }
+  if (!editId && Object.keys(cats).length && !Object.keys(editCats).length) return edErr('Выбери категорию');
   const id = editId || newId();
   const base = editId ? {} : { [`products/${id}/active`]: editActivate, [`products/${id}/checked`]: false };
   write({
     ...base,
     [`products/${id}/name`]: name,
     [`products/${id}/note`]: $('edNote').value.trim(),
-    [`products/${id}/icon`]: editIcon || null,
+    [`products/${id}/icon`]: editIcon && editIcon !== prodIcon({ name }) ? editIcon : null,
     [`products/${id}/cats`]: Object.keys(editCats).length ? editCats : null,
   });
   closeSheet();
@@ -431,6 +456,14 @@ $('pkAuto').onclick = () => done(null);
 $('pkEmoji').onclick = () => { const v = prompt('Вставь свой эмодзи:'); if (v && v.trim()) done(v.trim()); };
 $('pkClose').onclick = () => { $('picker').hidden = true; pickCb = null; };
 $('picker').onclick = e => { if (e.target.id === 'picker') $('pkClose').click(); };
+
+// Листы занимают только видимую часть экрана, чтобы клавиатура не закрывала кнопки
+const vv = window.visualViewport;
+function fitSheets() {
+  document.documentElement.style.setProperty('--vt', vv.offsetTop + 'px');
+  document.documentElement.style.setProperty('--vh', vv.height + 'px');
+}
+if (vv) { vv.addEventListener('resize', fitSheets); vv.addEventListener('scroll', fitSheets); fitSheets(); }
 
 // ---------- Вкладки ----------
 addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 8), { passive: true });
@@ -534,7 +567,7 @@ async function askGemini(parts, signal) {
 Верни список товаров. Для каждого:
 - name: короткое название товара в именительном падеже, с большой буквы. Если товар уже есть в каталоге — используй ТОЧНО название из каталога.
 - note: уточнение (количество, объём, марка, «только …») — несколько слов, как сказано, без пояснений; иначе пустая строка.
-- categories: подходящие категории ТОЛЬКО из списка категорий (можно несколько или ни одной).
+- categories: подходящие категории ТОЛЬКО из списка категорий (минимум одна, можно несколько).
 Не добавляй ничего, чего не было сказано. Если человек передумал («нет, не надо молока») — не включай.
 Категории: ${JSON.stringify(catNames)}
 Каталог: ${JSON.stringify(known)}`;
@@ -549,7 +582,7 @@ async function askGemini(parts, signal) {
         items: {
           type: 'OBJECT',
           properties: { name: { type: 'STRING' }, note: { type: 'STRING' }, categories: { type: 'ARRAY', items: { type: 'STRING' } } },
-          required: ['name'],
+          required: ['name', 'categories'],
         },
       },
     },
@@ -602,11 +635,11 @@ function showResults() {
 }
 $('vAdd').onclick = () => {
   const catByName = Object.fromEntries(Object.entries(cats).map(([id, c]) => [norm(c.name), id]));
-  const upd = {};
+  const upd = {}, made = {};
   for (const it of results) {
     if (!it.on || !it.name?.trim()) continue;
     const found = findByName(it.name);
-    const id = found ? found[0] : newId();
+    const id = found ? found[0] : made[norm(it.name)] ??= newId();
     upd[`products/${id}/active`] = true;
     upd[`products/${id}/checked`] = false;
     upd[`products/${id}/note`] = (it.note || '').trim();
@@ -614,6 +647,7 @@ $('vAdd').onclick = () => {
       upd[`products/${id}/name`] = it.name.trim();
       const c = {};
       (it.categories || []).forEach(n => { const cid = catByName[norm(n)]; if (cid) c[cid] = true; });
+      if (!Object.keys(c).length && catByName['другое']) c[catByName['другое']] = true;
       if (Object.keys(c).length) upd[`products/${id}/cats`] = c;
     }
   }
