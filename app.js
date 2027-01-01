@@ -25,7 +25,7 @@ if (emu) {
 // ---------- Состояние ----------
 let cats = {};      // id -> {name, order}
 let revealId = null; // товар, который вернули кнопкой «Отменить»
-let prods = {};     // id -> {name, cats:{id:true}, active, checked, note, checkedAt}
+let prods = {};     // id -> {name, cats:{id:true}, active, checked, later, note, checkedAt}
 let settings = {};  // {geminiKey}
 const cache = JSON.parse(localStorage.getItem('cache') || '{}');
 if (cache.cats) cats = cache.cats;
@@ -75,10 +75,15 @@ function autoArchive() {
 function archiveUpd(upd, id) {
   upd[`products/${id}/active`] = false;
   upd[`products/${id}/checked`] = false;
+  upd[`products/${id}/later`] = null;
   upd[`products/${id}/note`] = '';
 }
 
 // ---------- Отрисовка ----------
+// Товар в списке — в одном из трёх мест: сам список, «Отложено», «В корзине»
+const inCart = p => !!(p.active && p.checked);
+const isLater = p => !!(p.active && !p.checked && p.later);
+const inList = p => !!(p.active && !p.checked && !p.later);
 const sortedCats = () => Object.entries(cats).sort((a, b) => (a[1].order || 0) - (b[1].order || 0));
 const byName = (a, b) => coll.compare(a[1].name, b[1].name);
 const OTHER = { name: 'Прочее', color: '#9e9e9e', icon: 'memo' };
@@ -109,22 +114,27 @@ function groupCard(g) {
 function render() {
   const list = $('list');
   list.innerHTML = '';
-  const todo = Object.entries(prods).filter(([, p]) => p.active && !p.checked);
+  const todo = Object.entries(prods).filter(([, p]) => inList(p));
   for (const g of groupByCat(todo)) {
     const [sec, ul] = groupCard(g);
-    g.items.sort(byName).forEach(([id, p]) => ul.append(itemRow(id, p, false, g)));
+    g.items.sort(byName).forEach(([id, p]) => ul.append(itemRow(id, p, g)));
     list.append(sec);
   }
-  const done = Object.entries(prods).filter(([, p]) => p.active && p.checked).sort(byName);
-  $('cartCount').textContent = done.length;
-  $('cart').hidden = !done.length;
-  const cl = $('cartList');
-  cl.innerHTML = '';
-  done.forEach(([id, p]) => cl.append(itemRow(id, p, true, firstStyle(p))));
-  $('empty').hidden = !!(todo.length || done.length);
+  const later = renderBlock('later', isLater);
+  const done = renderBlock('cart', inCart);
+  $('empty').hidden = !!(todo.length || later || done);
   $('badge').textContent = todo.length || '';
   if (!$('tabProducts').hidden) renderProducts();
   if (!$('tabSettings').hidden && !document.activeElement?.matches?.('#catList input:not([type=color])')) renderCats();
+}
+
+// Сворачиваемый блок внизу списка; возвращает число товаров в нём
+function renderBlock(name, test) {
+  const items = Object.entries(prods).filter(([, p]) => test(p)).sort(byName);
+  $(name + 'Count').textContent = items.length;
+  $(name).hidden = !items.length;
+  $(name + 'List').replaceChildren(...items.map(([id, p]) => itemRow(id, p, firstStyle(p))));
+  return items.length;
 }
 
 function rowBase(id, p, style) {
@@ -141,11 +151,13 @@ function rowBase(id, p, style) {
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => li.addEventListener(ev, () => clearTimeout(timer)));
   li.addEventListener('contextmenu', e => e.preventDefault());
   li.isLong = () => long;
+  li.cancelLong = () => clearTimeout(timer);
   return li;
 }
 
-function itemRow(id, p, checked, style) {
+function itemRow(id, p, style) {
   const li = rowBase(id, p, style);
+  const checked = inCart(p), later = isLater(p);
   if (checked) li.classList.add('done');
   // После «Отменить» строка выезжает обратно (обратная анимация)
   if (revealId === id) {
@@ -156,11 +168,13 @@ function itemRow(id, p, checked, style) {
     ], { duration: 300, easing: 'ease-out' }).finished.then(() => li.style.overflow = ''));
     queueMicrotask(() => revealId = null);
   }
-  li.querySelector('.mark').className = 'box';
+  if (later) li.querySelector('.mark').textContent = '↩';
+  else li.querySelector('.mark').className = 'box';
+  if (inList(p)) swipeToLater(li, id, p);
   li.onclick = () => {
     if (li.isLong() || li.leaving) return;
     li.leaving = true;
-    li.classList.toggle('done', !checked);
+    li.classList.toggle('done', !checked && !later);
     // Плавно уезжает и схлопывается, потом пишем в базу
     li.style.overflow = 'hidden';
     li.animate([
@@ -168,11 +182,55 @@ function itemRow(id, p, checked, style) {
       { height: '0px', minHeight: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0, transform: 'translateX(40px)' },
     ], { duration: 300, delay: 150, easing: 'ease-in', fill: 'forwards' });
     setTimeout(() => {
+      if (later) {
+        write({ [`products/${id}/later`]: null });
+        return showUndo(`«${p.name}» вернули в список`, id, { [`products/${id}/later`]: true });
+      }
       write({ [`products/${id}/checked`]: !checked, [`products/${id}/checkedAt`]: Date.now() });
       showUndo(`«${p.name}» ${checked ? 'вернули в список' : 'в корзине'}`, id, { [`products/${id}/checked`]: checked });
     }, 450);
   };
   return li;
+}
+
+// Свайп влево по строке списка — отложить товар
+function swipeToLater(li, id, p) {
+  let x0, y0, dx = 0, swiping = false;
+  li.classList.add('swipe');
+  li.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; dx = 0; swiping = false; });
+  li.addEventListener('pointermove', e => {
+    if (x0 == null || li.leaving || li.isLong()) return;
+    dx = Math.min(0, e.clientX - x0);
+    if (!swiping) {
+      if (dx > -10 || -dx < Math.abs(e.clientY - y0)) return;
+      swiping = true;
+      li.cancelLong();
+      li.setPointerCapture(e.pointerId);
+    }
+    li.style.transform = `translateX(${dx}px)`;
+  });
+  const end = e => {
+    x0 = null;
+    if (!swiping || li.leaving) return;
+    const from = li.style.transform;
+    li.style.transform = '';
+    if (e.type === 'pointercancel' || dx > -90) return li.animate([{ transform: from }, { transform: 'none' }], { duration: 200, easing: 'ease-out' });
+    li.leaving = true;
+    const h = li.offsetHeight + 'px', gone = 'translateX(-100%)';
+    li.animate([
+      { transform: from, height: h, minHeight: h },
+      { transform: gone, height: h, minHeight: h, offset: .5 },
+      { transform: gone, height: '0px', minHeight: '0px', paddingTop: '0px', paddingBottom: '0px' },
+    ], { duration: 350, easing: 'ease-out', fill: 'forwards' });
+    setTimeout(() => {
+      write({ [`products/${id}/later`]: true });
+      showUndo(`«${p.name}» отложен`, id, { [`products/${id}/later`]: null });
+    }, 350);
+  };
+  li.addEventListener('pointerup', end);
+  li.addEventListener('pointercancel', end);
+  // После свайпа касание не должно сработать как «купить» или ✎
+  li.addEventListener('click', e => { if (swiping) e.stopImmediatePropagation(); }, true);
 }
 
 // Плашка «Отменить» внизу экрана, 5 секунд
@@ -198,13 +256,12 @@ function renderProducts() {
     const [sec, ul] = groupCard(g);
     g.items.sort(byName).forEach(([id, p]) => {
       const li = rowBase(id, p, g);
-      const sel = p.active && !p.checked;
-      const inCart = p.active && p.checked;
+      const sel = inList(p);
       li.classList.add('prod');
       if (sel) li.classList.add('sel');
       const m = li.querySelector('.mark');
       m.className = 'mark' + (sel ? ' on' : '');
-      m.textContent = sel ? '✓' : inCart ? '🛒' : '';
+      m.textContent = sel ? '✓' : inCart(p) ? '🛒' : isLater(p) ? '🕒' : '';
       li.onclick = () => {
         if (li.isLong()) return;
         if (sel) { const u = {}; archiveUpd(u, id); write(u); }
@@ -249,15 +306,14 @@ function findByName(name) {
   return Object.entries(prods).find(([, p]) => norm(p.name) === n);
 }
 function activate(id) {
-  write({ [`products/${id}/active`]: true, [`products/${id}/checked`]: false });
+  write({ [`products/${id}/active`]: true, [`products/${id}/checked`]: false, [`products/${id}/later`]: null });
 }
 const catNames = p => sortedCats().filter(([cid]) => p.cats && p.cats[cid]).map(([, c]) => `«${c.name}»`).join(', ') || `«${OTHER.name}»`;
 // Дубликат не создаём: говорим, где продукт уже есть, и сразу кладём его в список
 function addExisting([id, p]) {
-  const inList = p.active && !p.checked;
   const text = `«${p.name}» уже есть в категории ${catNames(p)}`;
-  if (inList) return showUndo(text + ' и уже в списке');
-  const undo = { [`products/${id}/active`]: !!p.active, [`products/${id}/checked`]: !!p.checked };
+  if (inList(p)) return showUndo(text + ' и уже в списке');
+  const undo = { [`products/${id}/active`]: !!p.active, [`products/${id}/checked`]: !!p.checked, [`products/${id}/later`]: p.later || null };
   activate(id);
   showUndo(text + ' — добавлен в список', null, undo);
 }
@@ -274,10 +330,9 @@ function renderSuggest() {
     .slice(0, 8);
   for (const [id, p] of matches) {
     const li = document.createElement('li');
-    const inList = p.active && !p.checked;
     li.innerHTML = '<span class="pico sm">' + iconHtml(prodIcon(p) || firstStyle(p).icon) + '</span><span></span>';
-    li.lastChild.textContent = p.name + (inList ? ' — уже в списке' : '');
-    if (inList) li.className = 'muted';
+    li.lastChild.textContent = p.name + (inList(p) ? ' — уже в списке' : isLater(p) ? ' — отложен' : '');
+    if (inList(p)) li.className = 'muted';
     li.onclick = () => { activate(id); input.value = ''; ul.innerHTML = ''; input.focus(); };
     ul.append(li);
   }
@@ -369,15 +424,15 @@ $('edDelete').onclick = () => {
   closeSheet();
 };
 
-// ---------- Корзина ----------
-$('cartToggle').onclick = () => {
-  const cl = $('cartList');
-  cl.hidden = !cl.hidden;
-  $('cartToggle').firstChild.textContent = (cl.hidden ? '▸' : '▾') + ' В корзине (';
+// ---------- «Отложено» и корзина ----------
+for (const [name, title] of [['later', 'Отложено'], ['cart', 'В корзине']]) $(name + 'Toggle').onclick = () => {
+  const ul = $(name + 'List');
+  ul.hidden = !ul.hidden;
+  $(name + 'Toggle').firstChild.textContent = `${ul.hidden ? '▸' : '▾'} ${title} (`;
 };
 $('cartClear').onclick = () => {
   const upd = {};
-  for (const [id, p] of Object.entries(prods)) if (p.active && p.checked) archiveUpd(upd, id);
+  for (const [id, p] of Object.entries(prods)) if (inCart(p)) archiveUpd(upd, id);
   write(upd);
 };
 
@@ -642,6 +697,7 @@ $('vAdd').onclick = () => {
     const id = found ? found[0] : made[norm(it.name)] ??= newId();
     upd[`products/${id}/active`] = true;
     upd[`products/${id}/checked`] = false;
+    upd[`products/${id}/later`] = null;
     upd[`products/${id}/note`] = (it.note || '').trim();
     if (!found) {
       upd[`products/${id}/name`] = it.name.trim();
